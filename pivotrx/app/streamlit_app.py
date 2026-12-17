@@ -33,7 +33,9 @@ TOOL_LABELS = {
 }
 ARG_KEYS = ["query", "nct_id", "pmids", "pmcid", "intervention", "condition", "sponsor"]
 
-st.set_page_config(page_title="PivotRx", page_icon="💊", layout="wide")
+ICON = Path(__file__).resolve().parents[2] / "assets" / "pivotrx.png"
+st.set_page_config(page_title="PivotRx", page_icon=str(ICON) if ICON.exists() else "💊",
+                   layout="wide")
 state = st.session_state
 state.setdefault("running", None)   # parameters of the run in progress
 state.setdefault("view", None)      # path of the report on screen

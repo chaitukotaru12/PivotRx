@@ -83,12 +83,13 @@ PivotRx has a simple app that opens in your web browser: type a drug, press **Ru
 watch each search as it happens, then read the report on screen and download it. Earlier reports
 are listed on the left.
 
-**Windows:** double-click **`PivotRx.bat`** in the PivotRx folder. The first time, it installs the
-app's parts (a minute or two). Then your browser opens at `http://localhost:8501`. Keep the black
-window open while you use the app; close it to stop PivotRx.
+**Windows:** the first time, double-click **`PivotRx.bat`** in the PivotRx folder. It installs the
+app's parts (a minute or two), puts a **PivotRx icon on your desktop**, and opens the app in your
+browser at `http://localhost:8501`.
 
-To put it on your desktop: right-click `PivotRx.bat`, choose **Show more options**, then
-**Send to > Desktop (create shortcut)**. You can rename the shortcut to "PivotRx".
+After that, just double-click the PivotRx icon on your desktop. The black window starts minimized
+in the taskbar; leave it there while you use the app, and close it to stop PivotRx. If you delete
+the icon, double-clicking `PivotRx.bat` puts it back.
 
 **macOS / Linux:** with the environment active (see Install), run once:
 
