@@ -21,6 +21,8 @@ class RunResult:
     tool_calls: int
     unverified: dict[str, list[str]]
     stop_reason: str | None
+    trials: int = 0          # trial records retrieved
+    papers: int = 0          # PubMed records retrieved
 
 
 @dataclass
@@ -49,6 +51,7 @@ def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
         if on_progress is not None:
             on_progress(event)
 
+    sources.REGISTRY.clear()  # each run checks citations against its own searches only
     client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY or an `ant auth login` profile
     tools = build_tools(use_web_search=use_web_search)
 
@@ -101,4 +104,5 @@ def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
                f"{tool_calls} tool calls; {sources.REGISTRY.summary()}. "
                "AI-generated analysis: check key facts against the cited sources._\n")
     return RunResult(report=report, tool_calls=tool_calls, unverified=unverified,
-                     stop_reason=final.stop_reason)
+                     stop_reason=final.stop_reason, trials=len(sources.REGISTRY.ncts),
+                     papers=len(sources.REGISTRY.pmids))

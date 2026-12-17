@@ -55,7 +55,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: {name}: {exc}", file=sys.stderr)
         return 1
 
-    path = save_report(args.drug, result.report, args.out)
+    path = save_report(args.drug, result.report, args.out, meta={
+        "context": args.context, "model": args.model or os.getenv("CLAUDE_MODEL") or DEFAULT_MODEL,
+        "effort": args.effort, "web_search": not args.no_web, "searches": result.tool_calls,
+        "trials": result.trials, "papers": result.papers,
+        "unverified": sum(len(v) for v in result.unverified.values())})
     print(result.report)
     print(f"\nSaved to {path}", file=sys.stderr)
     return 0

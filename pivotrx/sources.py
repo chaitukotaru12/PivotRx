@@ -58,6 +58,13 @@ class CitationRegistry:
             if doi:
                 self.dois[_norm_doi(doi)] = title
 
+    def clear(self) -> None:
+        """Forget everything (called at the start of each run)."""
+        with self._lock:
+            self.pmids.clear()
+            self.ncts.clear()
+            self.dois.clear()
+
     def unverified(self, text: str) -> dict[str, list[str]]:
         """Identifiers that appear in `text` but were never retrieved."""
         bad_pmids = sorted({p for p in PMID_RE.findall(text) if p not in self.pmids})

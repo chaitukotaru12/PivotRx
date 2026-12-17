@@ -13,10 +13,13 @@ def main() -> int:
         print('The app needs Streamlit. Install it with:  pip install -e ".[app]"',
               file=sys.stderr)
         return 1
+    from .branding import THEME_FLAGS
+
     script = Path(__file__).with_name("streamlit_app.py")
     sys.argv = ["streamlit", "run", str(script),
                 "--server.address=localhost",        # only this computer can open the app
                 "--server.showEmailPrompt=false",
                 "--browser.gatherUsageStats=false",
+                *THEME_FLAGS,
                 *sys.argv[1:]]
     return stcli.main()

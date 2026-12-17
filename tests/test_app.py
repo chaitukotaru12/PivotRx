@@ -1,4 +1,4 @@
-"""Offline test of the Streamlit app with a fake agent. Skipped unless the app extra is
+"""Offline tests of the Streamlit app with a fake agent. Skipped unless the app extra is
 installed (pip install -e ".[app,dev]")."""
 
 from pathlib import Path
@@ -19,28 +19,54 @@ def fake_investigate(drug, *, on_progress=None, **kwargs):
     on_progress(agent.Progress("tool", "x", tool="search_pubmed",
                                args={"query": f"{drug} phase 3"}, step=1))
     return agent.RunResult(report=f"# Report on {drug}\n\nCost was $4 million, not $5.",
-                           tool_calls=1, unverified={}, stop_reason="end_turn")
+                           tool_calls=1, unverified={"PMID": ["1"]}, stop_reason="end_turn",
+                           trials=2, papers=5)
 
 
-def test_run_saves_and_shows_report(tmp_path, monkeypatch):
+@pytest.fixture
+def env(tmp_path, monkeypatch):
     monkeypatch.setenv("PIVOTRX_REPORTS", str(tmp_path))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    return tmp_path
+
+
+def run_analysis(drug: str) -> AppTest:
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert not at.exception
+    at.text_input[0].input(drug)
+    at.button[0].click().run()  # the form's Run analysis button
+    assert not at.exception
+    return at
+
+
+def test_run_saves_and_shows_report(env):
     with mock.patch.object(agent, "investigate", side_effect=fake_investigate) as fake:
-        at = AppTest.from_file(APP, default_timeout=30).run()
-        assert not at.exception
-        at.text_input[0].input("carbetocin")
-        at.button[0].click().run()  # the form's Run button
-        assert not at.exception
+        at = run_analysis("carbetocin")
         assert fake.call_args.kwargs["effort"] == "high"
-    saved = list(tmp_path.glob("carbetocin-*.md"))
-    assert len(saved) == 1
+    saved = list(env.glob("carbetocin-*.md"))
+    assert len(saved) == 1 and saved[0].with_suffix(".json").exists()
     assert any("Report on carbetocin" in m.value for m in at.markdown)
     assert any("\\$4 million" in m.value for m in at.markdown)  # dollars not read as maths
-    assert at.sidebar.button[0].label == saved[0].stem
+    assert [m.value for m in at.metric] == ["1", "2", "5", "1"]
 
 
-def test_empty_drug_shows_error(tmp_path, monkeypatch):
-    monkeypatch.setenv("PIVOTRX_REPORTS", str(tmp_path))
+def test_library_lists_reports(env):
+    with mock.patch.object(agent, "investigate", side_effect=fake_investigate):
+        at = run_analysis("carbetocin")
+    at.switch_page("views/library.py").run()
+    assert not at.exception
+    assert "carbetocin" in at.selectbox[0].options[0]
+    assert any("Report on carbetocin" in m.value for m in at.markdown)
+
+
+def test_other_pages_load(env):
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    for page in ("views/library.py", "views/methodology.py"):
+        at.switch_page(page).run()
+        assert not at.exception
+
+
+def test_empty_drug_shows_error(env):
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.button[0].click().run()
     assert at.error and "drug name" in at.error[0].value

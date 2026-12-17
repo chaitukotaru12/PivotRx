@@ -79,9 +79,14 @@ and bill your Console account.
 
 ## Use the app
 
-PivotRx has a simple app that opens in your web browser: type a drug, press **Run research**,
-watch each search as it happens, then read the report on screen and download it. Earlier reports
-are listed on the left.
+PivotRx has an app that opens in your web browser, with three pages:
+
+- **New analysis:** enter a drug, choose the analysis depth, press **Run analysis** and watch each
+  search as it happens. The report appears on screen with its key figures and a download button.
+- **Report library:** every analysis run on this computer, searchable.
+- **Methodology:** how PivotRx works, its sources and evidence standards (useful for demos).
+
+To rebrand it (name, tagline, company, colours), edit `pivotrx/app/branding.py`.
 
 **Windows:** the first time, double-click **`PivotRx.bat`** in the PivotRx folder. It installs the
 app's parts (a minute or two), puts a **PivotRx icon on your desktop**, and opens the app in your
@@ -155,7 +160,7 @@ lower `--max-steps` to spend less.
 ```
 pivotrx/
   cli.py      command line
-  app/        the browser app (Streamlit) and its launcher
+  app/        the browser app (Streamlit): branding.py, ui.py, and one file per page in views/
   reports.py  saving and listing reports
   agent.py    Claude + tools in a loop (Anthropic Python SDK tool runner), citation check
   tools.py    tool definitions Claude can call

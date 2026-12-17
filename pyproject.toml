@@ -24,4 +24,4 @@ pivotrx = "pivotrx.cli:main"
 pivotrx-app = "pivotrx.app:main"
 
 [tool.setuptools]
-packages = ["pivotrx", "pivotrx.app"]
+packages = ["pivotrx", "pivotrx.app", "pivotrx.app.views"]
