@@ -1,6 +1,6 @@
-# failed-drug-agent
+# PivotRx
 
-An AI research agent that starts from a drug that recently failed in clinical trials and works out
+PivotRx is an AI research agent that starts from a drug that recently failed in clinical trials and works out
 **what failed, why, and what might have made it succeed**, using primary sources:
 
 - **ClinicalTrials.gov** (API v2): trial design, doses, endpoints, status, the sponsor's stated
@@ -41,8 +41,8 @@ See a sample report: [examples/sample-report-carbetocin-ACP-101.md](examples/sam
 ## Install
 
 ```bash
-git clone https://github.com/chaitukotaru12/failed-drug-agent.git
-cd failed-drug-agent
+git clone https://github.com/chaitukotaru12/PivotRx.git
+cd PivotRx
 ```
 
 (Or download the ZIP from GitHub and unzip it.) Then create a private Python environment and install:
@@ -80,13 +80,13 @@ and bill your Console account.
 ## Run it
 
 ```bash
-failed-drug-agent "carbetocin ACP-101"
+pivotrx "carbetocin ACP-101"
 ```
 
 Add context to steer it, for example a trial name or date:
 
 ```bash
-failed-drug-agent "carbetocin" --context "Acadia, phase 3 COMPASS PWS, September 2025"
+pivotrx "carbetocin" --context "Acadia, phase 3 COMPASS PWS, September 2025"
 ```
 
 You'll see each search as it happens. The report prints at the end and is saved to
@@ -103,7 +103,7 @@ Options:
 | `--model NAME` | Claude model (default `claude-opus-5-5`) |
 | `--out FOLDER` | Where to save reports (default `reports`) |
 
-If the `failed-drug-agent` command isn't found, use `python -m failed_drug_agent "..."` instead.
+If the `pivotrx` command isn't found, use `python -m pivotrx "..."` instead.
 
 ## Costs
 
@@ -124,7 +124,7 @@ lower `--max-steps` to spend less.
 ## How it works
 
 ```
-failed_drug_agent/
+pivotrx/
   cli.py      command line, saves the report
   agent.py    Claude + tools in a loop (Anthropic Python SDK tool runner), citation check
   tools.py    tool definitions Claude can call

@@ -1,4 +1,4 @@
-"""Command line: failed-drug-agent "carbetocin ACP-101" """
+"""Command line: pivotrx "carbetocin ACP-101" """
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def _load_env() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="failed-drug-agent",
+        prog="pivotrx",
         description="Research why a drug failed in clinical trials and what might have "
                     "made it succeed, using ClinicalTrials.gov, PubMed, Europe PMC "
                     "and (optionally) ScienceDirect.")

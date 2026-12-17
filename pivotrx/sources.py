@@ -17,7 +17,7 @@ from typing import Any
 
 import requests
 
-USER_AGENT = "failed-drug-agent/0.1"
+USER_AGENT = "pivotrx/0.1"
 TIMEOUT = 30
 
 CTGOV_BASE = "https://clinicaltrials.gov/api/v2"
@@ -106,7 +106,7 @@ def _get(url: str, params: dict | None = None, headers: dict | None = None,
 
 def _ncbi_params(extra: dict) -> dict:
     """NCBI asks for tool/email and allows 3 req/s (10 with an API key)."""
-    params = {"tool": "failed-drug-agent", **extra}
+    params = {"tool": "pivotrx", **extra}
     if os.getenv("NCBI_EMAIL"):
         params["email"] = os.environ["NCBI_EMAIL"]
     if os.getenv("NCBI_API_KEY"):

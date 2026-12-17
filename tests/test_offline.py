@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from failed_drug_agent import sources, tools
+from pivotrx import sources, tools
 
 
 class FakeResp:
@@ -169,7 +169,7 @@ def test_tool_schemas_and_wrapping():
 
 
 def test_agent_loop_with_fake_client(monkeypatch):
-    from failed_drug_agent import agent
+    from pivotrx import agent
 
     tool_msg = SimpleNamespace(stop_reason="tool_use", content=[
         SimpleNamespace(type="tool_use", name="get_clinical_trial", input={"nct_id": "NCT06173531"})])
