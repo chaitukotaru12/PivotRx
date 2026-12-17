@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "failed-drug-agent"
+version = "0.1.0"
+description = "AI agent that researches why a drug failed in clinical trials and what might have made it succeed"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "anthropic>=2.21",
+    "requests>=2.31",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+failed-drug-agent = "failed_drug_agent.cli:main"
+
+[tool.setuptools]
+packages = ["failed_drug_agent"]
