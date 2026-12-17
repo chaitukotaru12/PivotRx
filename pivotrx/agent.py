@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Callable
 
 import anthropic
 
@@ -22,20 +23,38 @@ class RunResult:
     stop_reason: str | None
 
 
-def _log(msg: str, quiet: bool) -> None:
-    if not quiet:
-        print(msg, file=sys.stderr, flush=True)
+@dataclass
+class Progress:
+    """One progress update. kind is "info" or "tool"; step counts tool calls."""
+    kind: str
+    text: str
+    tool: str | None = None
+    args: dict = field(default_factory=dict)
+    step: int = 0
+
+
+ProgressCallback = Callable[[Progress], None]
 
 
 def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
                 effort: str = "high", use_web_search: bool = True,
-                max_iterations: int = 40, quiet: bool = False) -> RunResult:
+                max_iterations: int = 40, quiet: bool = False,
+                on_progress: ProgressCallback | None = None) -> RunResult:
+    """Run the research agent. Progress goes to stderr unless quiet, and to
+    on_progress if given (the Streamlit app uses this to show live progress)."""
+
+    def log(event: Progress) -> None:
+        if not quiet:
+            print(event.text, file=sys.stderr, flush=True)
+        if on_progress is not None:
+            on_progress(event)
+
     client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY or an `ant auth login` profile
     tools = build_tools(use_web_search=use_web_search)
 
     if not sources.sciencedirect_available():
-        _log("ScienceDirect: off (set ELSEVIER_API_KEY to turn it on)", quiet)
-    _log(f"Investigating {drug!r} with {model} ...", quiet)
+        log(Progress("info", "ScienceDirect: off (set ELSEVIER_API_KEY to turn it on)"))
+    log(Progress("info", f"Investigating {drug!r} with {model} ..."))
 
     runner = client.beta.messages.tool_runner(
         model=model,
@@ -58,8 +77,10 @@ def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
         for block in message.content:
             if block.type in ("tool_use", "server_tool_use"):
                 tool_calls += 1
-                args = ", ".join(f"{k}={v!r}" for k, v in (block.input or {}).items())
-                _log(f"  [{tool_calls:>2}] {block.name}({args[:140]})", quiet)
+                inputs = dict(block.input or {})
+                args = ", ".join(f"{k}={v!r}" for k, v in inputs.items())
+                log(Progress("tool", f"  [{tool_calls:>2}] {block.name}({args[:140]})",
+                             tool=block.name, args=inputs, step=tool_calls))
 
     if final is None:
         raise RuntimeError("The model returned no response.")

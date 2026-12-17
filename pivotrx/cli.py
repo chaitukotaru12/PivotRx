@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import os
-import re
 import sys
-from pathlib import Path
 
 from . import __version__
+from .reports import save_report
 
 
 def _load_env() -> None:
@@ -57,11 +55,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: {name}: {exc}", file=sys.stderr)
         return 1
 
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    slug = re.sub(r"[^a-z0-9]+", "-", args.drug.lower()).strip("-")[:60] or "report"
-    path = out_dir / f"{slug}-{dt.date.today().isoformat()}.md"
-    path.write_text(result.report, encoding="utf-8")
+    path = save_report(args.drug, result.report, args.out)
     print(result.report)
     print(f"\nSaved to {path}", file=sys.stderr)
     return 0

@@ -77,7 +77,35 @@ If you use Claude Code on the same computer: when Claude Code warns that its own
 expiring or has ended, run `/login` there first, or Claude Code may switch to this API sign-in
 and bill your Console account.
 
-## Run it
+## Use the app
+
+PivotRx has a simple app that opens in your web browser: type a drug, press **Run research**,
+watch each search as it happens, then read the report on screen and download it. Earlier reports
+are listed on the left.
+
+**Windows:** double-click **`PivotRx.bat`** in the PivotRx folder. The first time, it installs the
+app's parts (a minute or two). Then your browser opens at `http://localhost:8501`. Keep the black
+window open while you use the app; close it to stop PivotRx.
+
+To put it on your desktop: right-click `PivotRx.bat`, choose **Show more options**, then
+**Send to > Desktop (create shortcut)**. You can rename the shortcut to "PivotRx".
+
+**macOS / Linux:** with the environment active (see Install), run once:
+
+```bash
+pip install -e ".[app]"
+```
+
+then start it any time with:
+
+```bash
+pivotrx-app
+```
+
+The app runs on your own computer and only your computer can open it. It uses the same
+`.env` sign-in as the command line, and saves reports to the same `reports` folder.
+
+## Run it from the command line
 
 ```bash
 pivotrx "carbetocin ACP-101"
@@ -125,7 +153,9 @@ lower `--max-steps` to spend less.
 
 ```
 pivotrx/
-  cli.py      command line, saves the report
+  cli.py      command line
+  app/        the browser app (Streamlit) and its launcher
+  reports.py  saving and listing reports
   agent.py    Claude + tools in a loop (Anthropic Python SDK tool runner), citation check
   tools.py    tool definitions Claude can call
   sources.py  API clients for ClinicalTrials.gov, PubMed, Europe PMC, ScienceDirect
@@ -138,11 +168,12 @@ it on a fallback model automatically.
 ## Tests
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[app,dev]"
 pytest -q
 ```
 
-The tests run offline against sample responses and need no keys.
+The tests run offline against sample responses and need no keys. The app test is skipped if
+Streamlit isn't installed.
 
 ## Limitations
 

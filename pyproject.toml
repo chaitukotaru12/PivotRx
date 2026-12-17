@@ -16,10 +16,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+app = ["streamlit>=1.50"]
 dev = ["pytest>=8"]
 
 [project.scripts]
 pivotrx = "pivotrx.cli:main"
+pivotrx-app = "pivotrx.app:main"
 
 [tool.setuptools]
-packages = ["pivotrx"]
+packages = ["pivotrx", "pivotrx.app"]
