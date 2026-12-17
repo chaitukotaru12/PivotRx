@@ -40,6 +40,17 @@ st.dataframe([
     {"Source": "Web search (optional)", "Covers": "Press releases and regulatory news"},
 ], hide_index=True, width="stretch")
 
+st.markdown("### Levels and cost")
+st.markdown(
+    "- **Standard** uses Claude Sonnet 5.5 and suits most drugs. **Thorough** uses Claude "
+    "Opus 5.5 for complex or contested failures, at about two to three times the cost.\n"
+    "- Each run reuses the earlier part of its own conversation from Anthropic's prompt "
+    "cache, which bills that part at a small fraction of the normal input price.\n"
+    "- A spending cap protects every run. Near the cap the agent stops searching and writes "
+    "its report; at the cap the run stops and keeps what it found as a partial report.\n"
+    "- Costs shown are estimates from token usage at Anthropic's list prices. Your bill is "
+    "what the Anthropic Console shows.")
+
 st.markdown("### Limitations")
 st.markdown(
     "- Very recent failures may have no publication yet; the analysis then relies on "

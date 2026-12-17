@@ -25,7 +25,7 @@ if not reports:
 
 st.dataframe(
     [{"Drug": ui.report_title(p, m), "Date": ui.report_date(p, m),
-      "Depth": ui.DEPTHS.get(m.get("effort", ""), "-"),
+      "Level": ui.level_label(m), "Est. cost": ui.money(m.get("cost")),
       "Searches": m.get("searches"), "Trials": m.get("trials"), "Papers": m.get("papers")}
      for p, m in reports],
     hide_index=True, width="stretch")

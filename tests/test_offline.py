@@ -186,7 +186,107 @@ def test_agent_loop_with_fake_client(monkeypatch):
     fake = SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages()))
     monkeypatch.setattr(agent.anthropic, "Anthropic", lambda: fake)
     res = agent.investigate("carbetocin", quiet=True)
-    assert captured["model"] == "claude-opus-5-5"
+    assert captured["model"] == "claude-sonnet-5-5"  # Standard is the default level
+    assert captured["output_config"] == {"effort": "medium"}
     assert captured["thinking"] == {"type": "adaptive"}
-    assert res.tool_calls == 1
+    assert captured["cache_control"] == {"type": "ephemeral"}
+    assert captured["fallbacks"] == "default"
+    assert res.tool_calls == 1 and not res.partial
     assert res.unverified["PMID"] == ["12345678"] and "Citation check" in res.report
+
+    res = agent.investigate("carbetocin", level="thorough", quiet=True)
+    assert captured["model"] == "claude-opus-5-5" and captured["output_config"] == {"effort": "high"}
+
+
+def _usage(inp=0, out=0, write=0, read=0, searches=0):
+    return SimpleNamespace(input_tokens=inp, output_tokens=out, cache_creation_input_tokens=write,
+                           cache_read_input_tokens=read, cache_creation=None,
+                           server_tool_use=SimpleNamespace(web_search_requests=searches))
+
+
+def test_cost_estimate():
+    from pivotrx.costs import Usage
+
+    u = Usage()
+    # Sonnet 5.5: $2 in, $10 out, $2.50 cache write, $0.10 cache read per million; $0.01/search.
+    cost = u.add(_usage(inp=1_000_000, out=100_000, write=1_000_000, read=10_000_000,
+                        searches=3), "claude-sonnet-5-5")
+    assert cost == pytest.approx(2 + 1 + 2.5 + 1 + 0.03)
+    u.add(_usage(out=1_000_000), "claude-opus-5-5")
+    assert u.cost == pytest.approx(6.53 + 20)
+    assert u.cached_share == pytest.approx(10 / 12)
+    assert u.requests == 2 and u.web_searches == 3
+
+
+def test_spending_cap_wraps_up_then_stops(monkeypatch):
+    from pivotrx import agent
+
+    def tool_msg(n):
+        return SimpleNamespace(stop_reason="tool_use", model="claude-sonnet-5-5",
+                               usage=_usage(out=40_000), content=[  # $0.40 each
+            SimpleNamespace(type="text", text=f"Note {n}: the trial missed its endpoint."),
+            SimpleNamespace(type="tool_use", name="search_pubmed", input={"query": f"q{n}"})])
+
+    seen_notes = []
+
+    class FakeMessages:
+        def tool_runner(self, **kw):
+            def gen():
+                for n in range(10):
+                    yield tool_msg(n)
+                    seen_notes.append(json.loads(tools.search_pubmed.call({"query": "x"})))
+            return gen()
+
+    fake = SimpleNamespace(beta=SimpleNamespace(messages=FakeMessages()))
+    monkeypatch.setattr(agent.anthropic, "Anthropic", lambda: fake)
+    events = []
+    res = agent.investigate("carbetocin", max_cost=1.0, quiet=True, on_progress=events.append)
+    # $0.40, $0.80 (past 75% of $1: tools stop searching), $1.20 (cap: run stops).
+    assert res.partial and res.cost == pytest.approx(1.2)
+    assert "stopped" in seen_notes[1] and "stopped" not in seen_notes[0]
+    assert "partial analysis" in res.report and "Note 2" in res.report
+    assert "spending cap of $1.00" in res.report and "estimated cost $1.20" in res.report
+    assert any(e.kind == "cost" for e in events)
+    assert tools._wrap_up_note is None  # reset for the next run
+
+
+def test_prompt_cache_prefix_is_stable(monkeypatch):
+    """Two consecutive requests of a real run carry the cache marker, and the second extends
+    the first without changing it, or cache reads would stay at zero."""
+    httpx = pytest.importorskip("httpx2")  # the HTTP library anthropic 2.x uses
+    from pivotrx import agent
+
+    bodies = []
+    replies = [
+        {"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
+         "stop_reason": "tool_use", "stop_sequence": None,
+         "content": [{"type": "tool_use", "id": "toolu_1", "name": "get_clinical_trial",
+                      "input": {"nct_id": "NCT06173531"}}],
+         "usage": {"input_tokens": 10, "output_tokens": 5, "cache_creation_input_tokens": 3000,
+                   "cache_read_input_tokens": 0}},
+        {"id": "msg_2", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
+         "stop_reason": "end_turn", "stop_sequence": None,
+         "content": [{"type": "text", "text": "# Report\nNCT06173531 stopped early."}],
+         "usage": {"input_tokens": 10, "output_tokens": 50, "cache_creation_input_tokens": 900,
+                   "cache_read_input_tokens": 3000}},
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json=replies[len(bodies) - 1])
+
+    real = agent.anthropic.Anthropic
+    monkeypatch.setattr(agent.anthropic, "Anthropic", lambda: real(
+        api_key="test", http_client=httpx.Client(transport=httpx.MockTransport(handler))))
+    res = agent.investigate("carbetocin", use_web_search=False, quiet=True)
+    assert len(bodies) == 2
+    first, second = bodies
+    # The top-level marker caches the conversation up to each request's last block.
+    assert first["cache_control"] == {"type": "ephemeral"} == second["cache_control"]
+    if "thread" in second:  # the SDK's runner continues a server-side thread
+        assert second["thread"] == {"type": "continue", "previous_message_id": "msg_1"}
+        assert "system" not in second and "tools" not in second
+    else:  # without a thread, the whole conversation is re-sent unchanged
+        assert first["tools"] == second["tools"] and first["system"] == second["system"]
+        assert second["messages"][: len(first["messages"])] == first["messages"]
+    assert res.usage.cache_read_tokens == 3000 and not res.partial

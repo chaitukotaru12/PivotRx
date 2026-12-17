@@ -81,8 +81,9 @@ and bill your Console account.
 
 PivotRx has an app that opens in your web browser, with three pages:
 
-- **New analysis:** enter a drug, choose the analysis depth, press **Run analysis** and watch each
-  search as it happens. The report appears on screen with its key figures and a download button.
+- **New analysis:** enter a drug, choose **Standard** or **Thorough** and a spending cap, press
+  **Run analysis** and watch each search as it happens, with the estimated cost so far. The report
+  appears on screen with its key figures, its estimated cost and a download button.
 - **Report library:** every analysis run on this computer, searchable.
 - **Methodology:** how PivotRx works, its sources and evidence standards (useful for demos).
 
@@ -124,26 +125,46 @@ pivotrx "carbetocin" --context "Acadia, phase 3 COMPASS PWS, September 2025"
 ```
 
 You'll see each search as it happens. The report prints at the end and is saved to
-`reports/<drug>-<date>.md`. A typical run makes 15 to 40 searches and takes a few minutes.
+`reports/<drug>-<date>.md`, and the estimated cost of the run is printed at the end. A typical
+run makes 10 to 25 searches and takes a few minutes.
 
 Options:
 
 | Option | What it does |
 |---|---|
 | `--context "..."` | Extra hints (sponsor, trial name, date) |
-| `--effort low\|medium\|high\|xhigh\|max` | How hard Claude thinks. Default `high`; lower is faster and cheaper |
+| `--level standard\|thorough` | `standard` (default) uses Claude Sonnet 5.5; `thorough` uses Claude Opus 5.5 and costs more |
+| `--max-cost DOLLARS` | Spending cap in US dollars (default $1.50 standard, $4.00 thorough; `0` for none) |
 | `--no-web` | Turn off web search (only registries and journals) |
-| `--max-steps N` | Cap on search rounds (default 40), to bound cost |
-| `--model NAME` | Claude model (default `claude-opus-5-5`) |
+| `--max-steps N` | Cap on search rounds (default 25) |
+| `--effort low\|medium\|high\|xhigh\|max` | How hard Claude thinks. Default `medium` at standard, `high` at thorough |
+| `--model NAME` | Use another Claude model instead of the level's |
 | `--out FOLDER` | Where to save reports (default `reports`) |
 
 If the `pivotrx` command isn't found, use `python -m pivotrx "..."` instead.
 
-## Costs
+## What it costs
 
-Each run uses Claude API tokens, billed to your Console account, plus a small per-search charge
-when web search is on. The databases themselves are free. Use `--effort medium`, `--no-web` or a
-lower `--max-steps` to spend less.
+Each run uses Claude API tokens, billed to your Anthropic Console account, plus about one US cent
+per web search when web search is on. The databases themselves are free.
+
+- **Standard** (the default) uses Claude Sonnet 5.5 at medium effort. Rough estimate: **US$0.40 to
+  $1 per run**.
+- **Thorough** uses Claude Opus 5.5 at high effort. Rough estimate: **US$1.50 to $3 per run**.
+
+These are estimates at Anthropic's list prices; a drug with a long trial history costs more. Your
+actual bill is what the Anthropic Console shows.
+
+Three things keep runs cheap:
+
+- **Prompt caching.** Each search round re-sends the conversation so far; PivotRx marks it for
+  caching, so repeated parts are billed at about a twentieth of the normal rate.
+- **A spending cap.** At three quarters of the cap, PivotRx stops searching and writes its report.
+  If the cap is reached anyway, it stops and saves a partial report with what it found so far.
+- **A search-round limit** (25 by default) works the same way.
+
+Every report records its estimated cost, and the Report library lists it. To spend even less, turn
+off web search (`--no-web`, or the switch in the app) or lower the cap.
 
 ## Data sources and their terms
 

@@ -13,6 +13,7 @@ import streamlit as st
 
 from pivotrx import __version__
 from pivotrx.agent import Progress
+from pivotrx.costs import LEVELS
 from pivotrx.app import branding as b
 from pivotrx.reports import load_meta
 
@@ -20,8 +21,30 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets"
 LOGO = ASSETS / "pivotrx.png"
 REPORTS_DIR = Path(os.getenv("PIVOTRX_REPORTS") or Path.cwd() / "reports")
 
-DEPTHS = {"low": "Quick", "medium": "Standard", "high": "Thorough", "xhigh": "Deep",
-          "max": "Maximum"}
+LEVEL_LABELS = {key: lv["label"] for key, lv in LEVELS.items()}
+EFFORTS = {"": "Level default", "low": "Low", "medium": "Medium", "high": "High",
+           "xhigh": "Extra high", "max": "Maximum"}
+CAPS = [None, 1.0, 2.0, 3.0, 5.0, 10.0, 0.0]   # None: the level's default; 0: no cap
+
+
+def cap_label(cap: float | None) -> str:
+    if cap is None:
+        return "Automatic (" + ", ".join(f"{lv['label']} ${lv['max_cost']:.2f}"
+                                         for lv in LEVELS.values()) + ")"
+    return "No cap" if cap == 0 else f"${cap:.2f}"
+
+
+def level_label(meta: dict) -> str:
+    """How a saved report's level reads, including reports made before levels existed."""
+    if meta.get("level") in LEVEL_LABELS:
+        return LEVEL_LABELS[meta["level"]]
+    return meta.get("model") or "-"
+
+
+def money(value) -> str:
+    return "-" if value is None else f"${value:.2f}"
+
+
 TOOL_LABELS = {
     "search_clinical_trials": "ClinicalTrials.gov search",
     "get_clinical_trial": "Trial record review",
@@ -135,25 +158,32 @@ def render_report(path: Path) -> None:
             st.markdown('<p class="prx-eyebrow">Analysis report</p>', unsafe_allow_html=True)
             st.subheader(report_title(path, meta))
             details = [report_date(path, meta)]
-            if meta.get("effort"):
-                details.append(f"Depth: {DEPTHS.get(meta['effort'], meta['effort'])}")
+            if meta.get("level"):
+                details.append(f"{level_label(meta)} level")
             if "web_search" in meta:
                 details.append("News search on" if meta["web_search"] else "News search off")
             if meta.get("model"):
-                details.append(meta["model"])
+                details.append(f"{meta['model']}, effort {meta.get('effort', '-')}")
             st.caption(" · ".join(details))
             if meta.get("context"):
                 st.caption(f"Context: {meta['context']}")
         right.download_button("Download report", data=text, file_name=path.name,
                               mime="text/markdown", type="primary", width="stretch",
                               key=f"download-{path.name}")
+        if meta.get("partial"):
+            st.warning("This run stopped at its spending cap or search-round limit before the "
+                       "report was finished, so the report is partial. Run it again with a "
+                       "higher cap for a complete analysis.")
         if "searches" in meta:
-            cols = st.columns(4)
+            cols = st.columns(5)
             cols[0].metric("Searches run", meta.get("searches", 0))
             cols[1].metric("Trial records", meta.get("trials", 0))
             cols[2].metric("PubMed records", meta.get("papers", 0))
             cols[3].metric("Citations to verify", meta.get("unverified", 0),
                            help="Identifiers in the report that no search in this run returned.")
+            cols[4].metric("Estimated cost", money(meta.get("cost")),
+                           help="Estimated from token usage at Anthropic's list prices. "
+                                "Your bill is what the Anthropic Console shows.")
         st.divider()
         # Streamlit reads $...$ as maths; reports mention dollar amounts, so escape them.
         st.markdown(text.replace("$", "\\$"))

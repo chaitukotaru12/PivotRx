@@ -12,8 +12,19 @@ from . import sources
 
 MAX_TOOL_CHARS = 30000
 
+# Set by the agent when a run nears its spending cap: tools then return this note
+# instead of searching, so the model writes its report with what it already has.
+_wrap_up_note: str | None = None
+
+
+def set_wrap_up(note: str | None) -> None:
+    global _wrap_up_note
+    _wrap_up_note = note
+
 
 def _wrap(fn: Callable[[], Any]) -> str:
+    if _wrap_up_note:
+        return json.dumps({"stopped": _wrap_up_note})
     try:
         text = json.dumps(fn(), ensure_ascii=False, default=str)
     except requests.HTTPError as exc:

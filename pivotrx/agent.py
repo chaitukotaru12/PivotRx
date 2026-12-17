@@ -8,11 +8,16 @@ from typing import Callable
 
 import anthropic
 
-from . import sources
+from . import sources, tools
+from .costs import DEFAULT_LEVEL, LEVELS, WRAP_UP_SHARE, Usage, default_cap
 from .prompts import SYSTEM_PROMPT, user_prompt
-from .tools import build_tools
 
-DEFAULT_MODEL = "claude-opus-5-5"
+DEFAULT_MODEL = LEVELS[DEFAULT_LEVEL]["model"]
+DEFAULT_MAX_STEPS = 25
+
+WRAP_UP_NOTE = ("The research budget for this run is nearly used up, so no more searches will "
+                "run. Do not call any more tools. Write the final report now from the evidence "
+                "you already have, and list in Open questions what you could not check.")
 
 
 @dataclass
@@ -23,27 +28,56 @@ class RunResult:
     stop_reason: str | None
     trials: int = 0          # trial records retrieved
     papers: int = 0          # PubMed records retrieved
+    usage: Usage = field(default_factory=Usage)
+    partial: bool = False    # stopped at the spending cap before the report was written
+    model: str = DEFAULT_MODEL
+    effort: str = "medium"
+    level: str | None = None
+
+    @property
+    def cost(self) -> float:
+        """Estimated cost in US dollars, at list prices."""
+        return self.usage.cost
 
 
 @dataclass
 class Progress:
-    """One progress update. kind is "info" or "tool"; step counts tool calls."""
+    """One progress update. kind is "info", "tool" or "cost"; step counts tool calls."""
     kind: str
     text: str
     tool: str | None = None
     args: dict = field(default_factory=dict)
     step: int = 0
+    cost: float = 0.0
 
 
 ProgressCallback = Callable[[Progress], None]
 
 
-def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
-                effort: str = "high", use_web_search: bool = True,
-                max_iterations: int = 40, quiet: bool = False,
+def resolve_level(level: str | None, model: str | None, effort: str | None) -> tuple[str, str]:
+    """The model and effort a run uses: an explicit model or effort wins over the level's."""
+    preset = LEVELS.get(level or "") or (None if model else LEVELS[DEFAULT_LEVEL])
+    model = model or preset["model"]
+    if not effort:
+        effort = preset["effort"] if preset else "high"
+    return model, effort
+
+
+def investigate(drug: str, *, context: str = "", level: str | None = None,
+                model: str | None = None, effort: str | None = None,
+                use_web_search: bool = True, max_iterations: int = DEFAULT_MAX_STEPS,
+                max_cost: float | None = None, quiet: bool = False,
                 on_progress: ProgressCallback | None = None) -> RunResult:
-    """Run the research agent. Progress goes to stderr unless quiet, and to
-    on_progress if given (the Streamlit app uses this to show live progress)."""
+    """Run the research agent.
+
+    level is "standard" (Sonnet 5.5) or "thorough" (Opus 5.5); model and effort override it.
+    max_cost is a spending cap in US dollars at list prices: None uses the level's default,
+    0 means no cap. Near the cap the agent is told to write its report; at the cap the run
+    stops and returns a partial report. Progress goes to stderr unless quiet, and to on_progress if given.
+    """
+    if max_cost is None:
+        max_cost = default_cap(level, model)
+    model, effort = resolve_level(level, model, effort)
 
     def log(event: Progress) -> None:
         if not quiet:
@@ -52,12 +86,14 @@ def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
             on_progress(event)
 
     sources.REGISTRY.clear()  # each run checks citations against its own searches only
+    tools.set_wrap_up(None)
     client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY or an `ant auth login` profile
-    tools = build_tools(use_web_search=use_web_search)
+    tool_defs = tools.build_tools(use_web_search=use_web_search)
 
     if not sources.sciencedirect_available():
         log(Progress("info", "ScienceDirect: off (set ELSEVIER_API_KEY to turn it on)"))
-    log(Progress("info", f"Investigating {drug!r} with {model} ..."))
+    cap_text = f", spending cap ${max_cost:.2f}" if max_cost else ""
+    log(Progress("info", f"Investigating {drug!r} with {model} (effort {effort}{cap_text}) ..."))
 
     runner = client.beta.messages.tool_runner(
         model=model,
@@ -65,25 +101,61 @@ def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
         system=SYSTEM_PROMPT,
         thinking={"type": "adaptive"},
         output_config={"effort": effort},
-        # If a safety classifier declines a turn, the API retries it on a fallback model.
+        # Prompt caching: each request re-sends the whole conversation so far. This marks
+        # its end, so the next request reads that part from the cache at a small fraction
+        # of the input price. The prompt has no timestamps, so the prefix stays identical.
+        cache_control={"type": "ephemeral"},
+        # If a safety classifier declines a turn, the API retries it on the model's
+        # default fallback (Opus 5.5 -> Opus 4.8, Sonnet 5.5 -> Sonnet 5).
         betas=["server-side-fallback-2026-07-01"],
         fallbacks="default",
-        tools=tools,
+        tools=tool_defs,
         max_iterations=max_iterations,
         messages=[{"role": "user", "content": user_prompt(drug, context)}],
     )
 
+    usage = Usage()
+    wrap_up_at = max_cost * WRAP_UP_SHARE if max_cost else None
+    wrapping = capped = False
+    notes: list[str] = []  # text the model wrote along the way, kept for a partial report
     tool_calls = 0
     final = None
-    for message in runner:
-        final = message
-        for block in message.content:
-            if block.type in ("tool_use", "server_tool_use"):
-                tool_calls += 1
-                inputs = dict(block.input or {})
-                args = ", ".join(f"{k}={v!r}" for k, v in inputs.items())
-                log(Progress("tool", f"  [{tool_calls:>2}] {block.name}({args[:140]})",
-                             tool=block.name, args=inputs, step=tool_calls))
+    try:
+        for message in runner:
+            final = message
+            usage.add(getattr(message, "usage", None), getattr(message, "model", None) or model)
+            for block in message.content:
+                if block.type in ("tool_use", "server_tool_use"):
+                    tool_calls += 1
+                    inputs = dict(block.input or {})
+                    args = ", ".join(f"{k}={v!r}" for k, v in inputs.items())
+                    log(Progress("tool", f"  [{tool_calls:>2}] {block.name}({args[:140]})",
+                                 tool=block.name, args=inputs, step=tool_calls,
+                                 cost=usage.cost))
+                elif block.type == "text" and block.text.strip():
+                    notes.append(block.text.strip())
+            log(Progress("cost", f"       estimated cost so far: ${usage.cost:.2f}",
+                         step=tool_calls, cost=usage.cost))
+
+            more_to_do = message.stop_reason in ("tool_use", "pause_turn")
+            if max_cost and usage.cost >= max_cost and more_to_do:
+                capped = True
+                log(Progress("info", f"Spending cap of ${max_cost:.2f} reached; stopping.",
+                             cost=usage.cost))
+                close = getattr(runner, "close", None)
+                if close is not None:
+                    close()
+                break
+            near_cap = wrap_up_at is not None and usage.cost >= wrap_up_at
+            near_step_limit = usage.requests >= max_iterations - 2
+            if more_to_do and not wrapping and (near_cap or near_step_limit):
+                wrapping = True
+                tools.set_wrap_up(WRAP_UP_NOTE)
+                why = "spending cap" if near_cap else "search-round limit"
+                log(Progress("info", f"Nearing the {why}; asking for the report now.",
+                             cost=usage.cost))
+    finally:
+        tools.set_wrap_up(None)
 
     if final is None:
         raise RuntimeError("The model returned no response.")
@@ -91,6 +163,10 @@ def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
         raise RuntimeError("The request was declined by the model's safety system.")
 
     report = "\n".join(b.text for b in final.content if b.type == "text").strip()
+    partial = capped or final.stop_reason in ("tool_use", "pause_turn") or not report
+    if partial:
+        report = _partial_report(drug, notes, max_cost if capped else None)
+
     unverified = sources.REGISTRY.unverified(report)
     if any(unverified.values()):
         lines = ["", "---", "## Citation check",
@@ -100,9 +176,30 @@ def investigate(drug: str, *, context: str = "", model: str = DEFAULT_MODEL,
             for ident in ids:
                 lines.append(f"- {kind} {ident}")
         report += "\n".join(lines)
-    report += (f"\n\n---\n_Generated by PivotRx with {model}; "
-               f"{tool_calls} tool calls; {sources.REGISTRY.summary()}. "
+    report += (f"\n\n---\n_Generated by PivotRx with {model} (effort {effort}); "
+               f"{tool_calls} tool calls; {sources.REGISTRY.summary()}; {usage.summary()}. "
                "AI-generated analysis: check key facts against the cited sources._\n")
+    log(Progress("info", f"Done: {usage.summary()}", cost=usage.cost))
     return RunResult(report=report, tool_calls=tool_calls, unverified=unverified,
                      stop_reason=final.stop_reason, trials=len(sources.REGISTRY.ncts),
-                     papers=len(sources.REGISTRY.pmids))
+                     papers=len(sources.REGISTRY.pmids), usage=usage, partial=partial,
+                     model=model, effort=effort, level=level)
+
+
+def _partial_report(drug: str, notes: list[str], cap: float | None) -> str:
+    """What a run that stopped early hands back: the model's notes and the sources found."""
+    why = (f"the spending cap of ${cap:.2f}" if cap is not None
+           else "the limit on search rounds")
+    parts = [f"# {drug}: partial analysis", "",
+             f"> This run stopped at {why} before the full report was written. Below are the "
+             "notes the analysis made along the way and the records it retrieved. Raise the "
+             "cap or the search-round limit and run it again for a complete report.", ""]
+    if notes:
+        parts += ["## Notes from the analysis", "", *notes, ""]
+    ncts = sorted(sources.REGISTRY.ncts)
+    pmids = sorted(sources.REGISTRY.pmids)
+    if ncts:
+        parts += ["## Trial records retrieved", "", ", ".join(ncts), ""]
+    if pmids:
+        parts += ["## PubMed records retrieved", "", ", ".join(f"PMID {p}" for p in pmids), ""]
+    return "\n".join(parts).rstrip()
