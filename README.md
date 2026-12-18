@@ -36,18 +36,15 @@ under a "Citation check" heading, so an invented or misremembered reference cann
 unnoticed. Each claim is labelled **[Source]** (what a paper or registry says) or **[Inference]**
 (the agent's own reasoning).
 
-Sample reports, one from each mode. The page link opens the report as a web page; the PDF is
-the one to attach to an email.
+A sample report, from failure analysis mode: intranasal carbetocin, Acadia's phase 3
+COMPASS PWS trial, failed September 2025.
+[Read it as a page](https://chaitukotaru12.github.io/PivotRx/examples/sample-report-carbetocin-ACP-101.html)
+or [as a PDF](examples/sample-report-carbetocin-ACP-101.pdf).
 
-- **Failure analysis:** intranasal carbetocin, Acadia's phase 3 COMPASS PWS trial, failed
-  September 2025.
-  [Read the report](https://chaitukotaru12.github.io/PivotRx/examples/sample-report-carbetocin-ACP-101.html)
-  | [PDF](examples/sample-report-carbetocin-ACP-101.pdf)
-- **Indication targeting:** second-line diffuse large B-cell lymphoma, CD19/CD20 CAR-T.
-  [Read the report](https://chaitukotaru12.github.io/PivotRx/examples/sample-targeting-dlbcl-2l.html)
-  | [PDF](examples/sample-targeting-dlbcl-2l.pdf)
+Targeting mode produces the same three files, laid out the same way, answering the four
+gates below instead of the failure questions. No targeting sample is published here yet.
 
-Both are also collected on the project page at
+The project page is at
 [chaitukotaru12.github.io/PivotRx](https://chaitukotaru12.github.io/PivotRx/).
 
 > This is a research aid, not medical, regulatory or investment advice. Check key facts against
