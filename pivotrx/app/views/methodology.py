@@ -92,6 +92,18 @@ st.dataframe([
     {"Source": "Web search (optional)", "Covers": "Press releases and regulatory news"},
 ], hide_index=True, width="stretch")
 
+st.markdown("### How a report is saved")
+st.markdown(
+    "Every run is written three ways: **markdown** as the source of truth, a self-contained "
+    "**HTML** page for reading and sending, and a **PDF** of that page where PDF support is "
+    "installed. All three are on the download row under any report in the library.\n\n"
+    "The PDF is drawn with the standard PDF fonts, which cover Latin-1 and no more, so a few "
+    "symbols are swapped for ones those fonts can draw: a true minus sign becomes a hyphen and "
+    "\u2264 becomes <=. Without the swap those characters come out as blank boxes, which would "
+    "turn a negative result into a positive-looking one. The markdown and the HTML keep the "
+    "originals."
+)
+
 st.markdown("### Levels and cost")
 st.markdown(
     "- **Standard** uses Claude Sonnet 5.5 and suits most drugs. **Thorough** uses Claude "

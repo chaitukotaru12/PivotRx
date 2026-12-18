@@ -13,10 +13,12 @@ dependencies = [
     "anthropic>=2.21",
     "requests>=2.31",
     "python-dotenv>=1.0",
+    "markdown>=3.5",
 ]
 
 [project.optional-dependencies]
 app = ["streamlit>=1.50"]
+pdf = ["xhtml2pdf>=0.2.11"]       # pure-Python, no system libraries to install
 dev = ["pytest>=8"]
 
 [project.scripts]

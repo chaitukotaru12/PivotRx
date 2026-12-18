@@ -15,7 +15,7 @@ call ".venv\Scripts\activate.bat"
 python -c "import streamlit" >nul 2>&1
 if errorlevel 1 (
     echo Installing the app's parts. This happens once and takes a minute or two...
-    python -m pip install -e ".[app]"
+    python -m pip install -e ".[app,pdf]"
     if errorlevel 1 (
         echo.
         echo The install did not finish. See the messages above.

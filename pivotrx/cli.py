@@ -23,6 +23,28 @@ def _load_env() -> None:
     load_dotenv()
 
 
+def _render_only(md_path: str, parser: argparse.ArgumentParser) -> int:
+    """--render: make the readable files for a report that is already on disk."""
+    from pathlib import Path
+
+    from .render import pdf_available
+    from .reports import load_meta, write_renderings
+
+    src = Path(md_path)
+    if not src.is_file():
+        parser.error(f"No such report: {src}")
+    meta = load_meta(src)
+    written = write_renderings(src, src.read_text(encoding="utf-8"),
+                               subject=meta.get("drug") or src.stem, meta=meta or None)
+    if not written:
+        print(f"Could not render {src}. Is the 'markdown' package installed?", file=sys.stderr)
+        return 1
+    print("Wrote " + ", ".join(str(p) for p in written), file=sys.stderr)
+    if not pdf_available():
+        print('For a PDF as well, install PDF support:  pip install -e ".[pdf]"', file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="pivotrx",
@@ -58,9 +80,15 @@ def main(argv: list[str] | None = None) -> int:
                         help="Spending cap in US dollars, estimated at list prices. Near it the "
                              "agent writes its report; at it the run stops with a partial "
                              "report. 0 means no cap (default: $1.50 standard, $4.00 thorough)")
+    parser.add_argument("--render", metavar="REPORT.md", default=None,
+                        help="Don't run anything: turn a report you already have into a "
+                             "styled .html and .pdf beside it. Needs no API key.")
     parser.add_argument("--quiet", action="store_true", help="Don't print progress")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
+
+    if args.render:
+        return _render_only(args.render, parser)
 
     if args.drug and args.indication:
         parser.error("Give a drug or --indication, not both: they are different analyses.")
@@ -100,7 +128,9 @@ def main(argv: list[str] | None = None) -> int:
     path = save_report(subject, result.report, args.out, meta=run_meta(
         result, context=args.context, web_search=not args.no_web, target=args.target))
     print(result.report)
-    print(f"\nSaved to {path}", file=sys.stderr)
+    saved = [path] + [p for p in (path.with_suffix(".html"), path.with_suffix(".pdf"))
+                      if p.exists()]
+    print("\nSaved to " + ", ".join(str(p) for p in saved), file=sys.stderr)
     print(f"Estimated cost: ${result.cost:.2f} at list prices "
           f"({result.usage.cached_share:.0%} of input read from cache). "
           "Your bill is what the Anthropic Console shows.", file=sys.stderr)

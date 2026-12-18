@@ -183,9 +183,26 @@ def render_report(path: Path) -> None:
                 st.caption(f"Target or mechanism: {meta['target']}")
             if meta.get("context"):
                 st.caption(f"Context: {meta['context']}")
-        right.download_button("Download report", data=text, file_name=path.name,
-                              mime="text/markdown", type="primary", width="stretch",
-                              key=f"download-{path.name}")
+        # The PDF is the one to share, so it leads when it exists. Reports saved before
+        # these formats existed have neither file, so make them now rather than ask the
+        # reader to go to a command line for a report that is already on disk.
+        pdf, html = path.with_suffix(".pdf"), path.with_suffix(".html")
+        if not html.exists():
+            from pivotrx.reports import write_renderings
+            write_renderings(path, text, subject=meta.get("drug") or path.stem,
+                             meta=meta or None)
+        if pdf.exists():
+            right.download_button("Download PDF", data=pdf.read_bytes(), file_name=pdf.name,
+                                  mime="application/pdf", type="primary", width="stretch",
+                                  key=f"download-pdf-{path.name}")
+        if html.exists():
+            right.download_button("Download web page", data=html.read_text(encoding="utf-8"),
+                                  file_name=html.name, mime="text/html", width="stretch",
+                                  key=f"download-html-{path.name}")
+        right.download_button("Download markdown", data=text, file_name=path.name,
+                              mime="text/markdown",
+                              type="primary" if not pdf.exists() else "secondary",
+                              width="stretch", key=f"download-{path.name}")
         if meta.get("partial"):
             st.warning("This run stopped at its spending cap or search-round limit before the "
                        "report was finished, so the report is partial. Run it again with a "

@@ -122,3 +122,19 @@ def test_empty_drug_shows_error(env):
     at = AppTest.from_file(APP, default_timeout=30).run()
     at.button[0].click().run()
     assert at.error and "drug name" in at.error[0].value
+
+
+def test_library_renders_formats_for_an_older_report(env, tmp_path):
+    """A report saved before the HTML and PDF existed still gets them, so nobody has to
+    go to a command line for a report that is already on disk."""
+    from pivotrx.app import ui
+
+    md = tmp_path / "older-report-2026-01-01.md"
+    md.write_text("# Older report\n\nA finding [Source: PMID: 1].\n", encoding="utf-8")
+    assert not md.with_suffix(".html").exists()
+
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    at.switch_page("views/library.py").run()
+    ui.render_report(md)
+
+    assert md.with_suffix(".html").is_file()

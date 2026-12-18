@@ -36,8 +36,13 @@ under a "Citation check" heading, so an invented or misremembered reference cann
 unnoticed. Each claim is labelled **[Source]** (what a paper or registry says) or **[Inference]**
 (the agent's own reasoning).
 
-See a sample report: [examples/sample-report-carbetocin-ACP-101.md](examples/sample-report-carbetocin-ACP-101.md)
-(intranasal carbetocin, Acadia's phase 3 COMPASS PWS trial, failed September 2025).
+Sample reports, one from each mode:
+
+- **Failure analysis:** [examples/sample-report-carbetocin-ACP-101.md](examples/sample-report-carbetocin-ACP-101.md)
+  (intranasal carbetocin, Acadia's phase 3 COMPASS PWS trial, failed September 2025).
+- **Indication targeting:** [examples/sample-targeting-dlbcl-2l.pdf](examples/sample-targeting-dlbcl-2l.pdf)
+  (second-line diffuse large B-cell lymphoma, CD19/CD20 CAR-T). GitHub opens the PDF in the
+  browser, so this is the one to send someone.
 
 > This is a research aid, not medical, regulatory or investment advice. Check key facts against
 > the cited sources before you rely on them.
@@ -144,6 +149,28 @@ pivotrx-app
 The app runs on your own computer and only your computer can open it. It uses the same
 `.env` sign-in as the command line, and saves reports to the same `reports` folder.
 
+## The files a report is saved as
+
+Every run writes the same report three ways into the `reports` folder:
+
+| File | What it's for |
+|---|---|
+| `<subject>-<date>.md` | The source of truth: plain text, easy to diff and quote |
+| `<subject>-<date>.html` | A styled page you can open in a browser or send as an attachment. One self-contained file, with nothing to load from the internet |
+| `<subject>-<date>.pdf` | The same page as a PDF, for sending to someone or putting in a repository |
+
+The app offers all three as downloads under each report.
+
+To make the readable files for a report you already have, with no API key and no new run:
+
+```bash
+pivotrx --render reports/carbetocin-2026-12-18.md
+```
+
+PDF support is optional. Install it with `pip install -e ".[pdf]"`; on Windows `PivotRx.bat`
+does it for you. Without it you still get the markdown and the HTML, and a browser's
+**Print to PDF** turns that HTML into the same thing.
+
 ## Run it from the command line
 
 ```bash
@@ -181,6 +208,7 @@ Options:
 | `--effort low\|medium\|high\|xhigh\|max` | How hard Claude thinks. Default `medium` at standard, `high` at thorough |
 | `--model NAME` | Use another Claude model instead of the level's |
 | `--out FOLDER` | Where to save reports (default `reports`) |
+| `--render REPORT.md` | Make the `.html` and `.pdf` for a report you already have, and stop. No API key needed |
 
 If the `pivotrx` command isn't found, use `python -m pivotrx "..."` instead.
 
@@ -287,6 +315,11 @@ Streamlit isn't installed.
   tractability bucket says a target can be reached, not that reaching it works.
 - Published phase-transition rates are historical averages over a therapeutic area. They are a
   reference point for one programme, not a prediction about it.
+- The PDF is drawn with the standard PDF fonts, which cover Latin-1 and no more. A few symbols
+  are swapped for ones those fonts can draw, so a true minus sign becomes a hyphen and `≤`
+  becomes `<=`. This is deliberate: an unswapped character comes out as a blank box, which
+  would turn a negative result into a positive-looking one. The `.md` and `.html` keep the
+  originals.
 
 ## License
 
