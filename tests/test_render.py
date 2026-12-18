@@ -219,3 +219,24 @@ def test_the_saved_pdf_is_built_from_the_flat_layout(tmp_path, monkeypatch, meta
     if render.pdf_available():
         assert False in seen["interactive"]     # the PDF asked for the flat layout
     assert True in seen["interactive"]          # and the .html asked for the live one
+
+
+def test_the_page_links_to_its_own_pdf_by_name():
+    # A link by name alone follows the pair of files into a folder or onto a published
+    # site; an absolute path would only work on the machine that made it.
+    html = render.report_html(REPORT, pdf_href="sample.pdf")
+    assert 'href="sample.pdf"' in html
+    assert "Download PDF" in html
+    assert "/mnt/" not in html and "C:\\" not in html
+
+
+def test_a_page_with_no_pdf_beside_it_offers_no_download():
+    html = render.report_html(REPORT)
+    assert "Download PDF" not in html
+
+
+def test_the_saved_page_points_at_the_saved_pdf(tmp_path):
+    path = reports.save_report("drug x", REPORT, tmp_path, meta={"mode": "failure"})
+    html = path.with_suffix(".html").read_text(encoding="utf-8")
+    if path.with_suffix(".pdf").exists():
+        assert f'href="{path.with_suffix(".pdf").name}"' in html

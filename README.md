@@ -36,13 +36,19 @@ under a "Citation check" heading, so an invented or misremembered reference cann
 unnoticed. Each claim is labelled **[Source]** (what a paper or registry says) or **[Inference]**
 (the agent's own reasoning).
 
-Sample reports, one from each mode:
+Sample reports, one from each mode. The page link opens the report as a web page; the PDF is
+the one to attach to an email.
 
-- **Failure analysis:** [examples/sample-report-carbetocin-ACP-101.md](examples/sample-report-carbetocin-ACP-101.md)
-  (intranasal carbetocin, Acadia's phase 3 COMPASS PWS trial, failed September 2025).
-- **Indication targeting:** [examples/sample-targeting-dlbcl-2l.pdf](examples/sample-targeting-dlbcl-2l.pdf)
-  (second-line diffuse large B-cell lymphoma, CD19/CD20 CAR-T). GitHub opens the PDF in the
-  browser, so this is the one to send someone.
+- **Failure analysis:** intranasal carbetocin, Acadia's phase 3 COMPASS PWS trial, failed
+  September 2025.
+  [Read the report](https://chaitukotaru12.github.io/PivotRx/examples/sample-report-carbetocin-ACP-101.html)
+  | [PDF](examples/sample-report-carbetocin-ACP-101.pdf)
+- **Indication targeting:** second-line diffuse large B-cell lymphoma, CD19/CD20 CAR-T.
+  [Read the report](https://chaitukotaru12.github.io/PivotRx/examples/sample-targeting-dlbcl-2l.html)
+  | [PDF](examples/sample-targeting-dlbcl-2l.pdf)
+
+Both are also collected on the project page at
+[chaitukotaru12.github.io/PivotRx](https://chaitukotaru12.github.io/PivotRx/).
 
 > This is a research aid, not medical, regulatory or investment advice. Check key facts against
 > the cited sources before you rely on them.
@@ -178,6 +184,27 @@ pivotrx --render reports/carbetocin-2026-12-18.md
 PDF support is optional. Install it with `pip install -e ".[pdf]"`; on Windows `PivotRx.bat`
 does it for you. Without it you still get the markdown and the HTML, and a browser's
 **Print to PDF** turns that HTML into the same thing.
+
+### Publishing a report so other people can read it
+
+An HTML file sitting in a repository shows as source code, not as a page. GitHub Pages
+serves it as a page instead. This repository is set up for that: Pages builds from `main`,
+folder `/ (root)`, and `.nojekyll` tells GitHub to serve the files as they are.
+
+To publish a report, copy its three files into `examples/` and push:
+
+```bash
+cp reports/my-report.md reports/my-report.html reports/my-report.pdf examples/
+git add examples/my-report.* && git commit -m "Add a sample report" && git push
+```
+
+A minute later the page is live at
+`https://chaitukotaru12.github.io/PivotRx/examples/my-report.html`, and the PDF sits beside
+it at `.../examples/my-report.pdf`. `index.html` at the root is the project's front page and
+lists the samples; edit it when you add one.
+
+The page carries its own styling and script inside the one file and loads nothing from
+anywhere else, so it works the same from a folder, an email attachment or a published site.
 
 ## Run it from the command line
 

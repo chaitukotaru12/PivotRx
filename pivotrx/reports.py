@@ -46,8 +46,12 @@ def write_renderings(md_path: str | Path, report: str, *, subject: str = "",
 
     md = Path(md_path)
     written: list[Path] = []
+    # The page links to the PDF by name only, so the link works from a folder and from a
+    # published site alike.
+    pdf_href = md.with_suffix(".pdf").name if render.pdf_available() else ""
     try:
-        html = render.report_html(report, subject=subject or md.stem, meta=meta)
+        html = render.report_html(report, subject=subject or md.stem, meta=meta,
+                                  pdf_href=pdf_href)
     except Exception:
         return written
     try:

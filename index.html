@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PivotRx: sample reports</title>
+<style>
+body { font-family: Segoe UI, Helvetica Neue, Arial, sans-serif; color: #1B2733; background: #FFFFFF;
+        margin: 0; line-height: 1.55; }
+.band { background: #0E586E; color: #FFF; padding: 22px 26px; }
+.product { font-size: 23px; font-weight: bold; }
+.tagline { font-size: 13px; color: #CFE2E8; }
+.wrap { max-width: 44em; margin: 0 auto; padding: 26px 22px 60px 22px; }
+h2 { font-size: 17px; color: #0A3D4D; margin: 26px 0 6px 0; }
+p { margin: 0 0 12px 0; }
+.card { border: 1px solid #DDE3E8; border-top: 3px solid #0E586E;
+         padding: 14px 17px; margin: 0 0 14px 0; }
+.card h3 { margin: 0 0 4px 0; font-size: 15px; color: #0A3D4D; }
+.card p { margin: 0 0 9px 0; font-size: 14px; color: #5B6B78; }
+a.btn { display: inline-block; background: #0E586E; color: #FFF; text-decoration: none;
+         padding: 7px 13px; font-size: 13px; margin-right: 7px; }
+a.alt { background: #FFF; color: #0E586E; border: 1px solid #0E586E; }
+.note { background: #F3F6F8; border-left: 3px solid #FF8C42; padding: 11px 14px;
+         font-size: 13px; color: #5B6B78; }
+footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #DDE3E8;
+          font-size: 12px; color: #5B6B78; }
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="product">PivotRx</div>
+  <div class="tagline">Clinical trial failure intelligence</div>
+</div>
+<div class="wrap">
+<p>Evidence-based analysis of why a drug failed in clinical development, and what could have changed the outcome.</p>
+<p>PivotRx runs on your own computer against your own Claude API key. It works from
+ClinicalTrials.gov, PubMed, Europe PMC, Open Targets, openFDA and the FDA and EMA news
+feeds, and it labels every claim with where it came from.</p>
+
+<h2>Sample reports</h2>
+
+<div class="card">
+  <h3>Failure analysis: intranasal carbetocin (ACP-101)</h3>
+  <p>Why Acadia's phase 3 COMPASS PWS trial failed, and what might have changed it.</p>
+  <a class="btn" href="examples/sample-report-carbetocin-ACP-101.html">Read the report</a>
+  <a class="btn alt" href="examples/sample-report-carbetocin-ACP-101.pdf">PDF</a>
+</div>
+
+<div class="card">
+  <h3>Indication targeting: second-line DLBCL</h3>
+  <p>Unmet need, tractability, competition and the published odds of success for a
+     CD19/CD20 CAR-T in second-line diffuse large B-cell lymphoma.</p>
+  <a class="btn" href="examples/sample-targeting-dlbcl-2l.html">Read the report</a>
+  <a class="btn alt" href="examples/sample-targeting-dlbcl-2l.pdf">PDF</a>
+</div>
+
+<div class="note">
+  A report is a research aid, not medical, regulatory or investment advice. Indication
+  targeting covers unmet need, tractability, competition and probability of success. It
+  does not cover market size, price or the payer environment, which need paid databases.
+</div>
+
+<h2>Run it yourself</h2>
+<p>The code, and how to install it, are on
+   <a href="https://github.com/chaitukotaru12/PivotRx">GitHub</a>.</p>
+
+<footer>Built with PivotRx. Reports are generated; the sources are cited in each one.</footer>
+</div>
+</body>
+</html>

@@ -210,6 +210,7 @@ code {{ font-family: Courier, monospace; font-size: 8.5pt; background: {b.PANEL}
 .noprint {{ margin: 0 0 14px 0; }}
 .btn {{ background: {b.PRIMARY}; color: #FFFFFF; border: 0; padding: 7px 13px;
         font-size: 9pt; cursor: pointer; }}
+.btnlink {{ display: inline-block; text-decoration: none; margin-right: 6px; }}
 @media print {{ .noprint {{ display: none; }} }}
 """
 
@@ -372,15 +373,21 @@ def _sections(sections: list[Section], interactive: bool) -> str:
 # ---------------------------------------------------------------------------- output
 
 def report_html(report: str, *, subject: str = "", meta: dict | None = None,
-                interactive: bool = True) -> str:
-    """A complete, self-contained report page. interactive=False flattens it for the PDF."""
+                interactive: bool = True, pdf_href: str = "") -> str:
+    """A complete, self-contained report page. interactive=False flattens it for the PDF.
+
+    pdf_href adds a link to the PDF of the same report. Give it relative (just the file
+    name), so it works both from a folder and from a published page."""
     title, lead, sections = parse_report(report)
     verdict, rest = bottom_line(lead)
     company = f" &middot; {_esc(branding.COMPANY)}" if branding.COMPANY else ""
     contact = f" &middot; {_esc(branding.CONTACT)}" if branding.CONTACT else ""
     head_title = title or subject or branding.PRODUCT
-    tools = ('<div class="noprint"><button class="btn" onclick="window.print()">'
-             "Print or save as PDF</button></div>") if interactive else ""
+    download = (f'<a class="btn btnlink" href="{_esc(pdf_href)}">Download PDF</a> '
+                if pdf_href else "")
+    tools = (f'<div class="noprint">{download}'
+             '<button class="btn" onclick="window.print()">'
+             "Print this page</button></div>") if interactive else ""
     script = f"<script>{SORT_JS}</script>" if interactive else ""
     return f"""<!DOCTYPE html>
 <html lang="en">
