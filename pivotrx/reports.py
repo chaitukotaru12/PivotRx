@@ -58,7 +58,10 @@ def write_renderings(md_path: str | Path, report: str, *, subject: str = "",
         return written
     if render.pdf_available():
         try:
-            written.append(render.html_to_pdf(html, md.with_suffix(".pdf")))
+            # The PDF gets its own flattened layout: the engine understands no
+            # JavaScript and would not fold a section open again.
+            written.append(render.report_pdf(report, md.with_suffix(".pdf"),
+                                             subject=subject or md.stem, meta=meta))
         except Exception:
             pass
     return written

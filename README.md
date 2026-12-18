@@ -156,8 +156,16 @@ Every run writes the same report three ways into the `reports` folder:
 | File | What it's for |
 |---|---|
 | `<subject>-<date>.md` | The source of truth: plain text, easy to diff and quote |
-| `<subject>-<date>.html` | A styled page you can open in a browser or send as an attachment. One self-contained file, with nothing to load from the internet |
-| `<subject>-<date>.pdf` | The same page as a PDF, for sending to someone or putting in a repository |
+| `<subject>-<date>.html` | A styled page for reading and sending. Sections fold, tables sort, evidence labels explain themselves on hover. One self-contained file with nothing to load from the internet |
+| `<subject>-<date>.pdf` | The same layout, flattened, for sending to someone or putting in a repository |
+
+Both open on a summary page: the bottom line, what the report cites, how its claims divide
+between sources and the agent's own reasoning, and a card for each gate or main section.
+The detail and the full source list follow.
+
+Every figure on that summary is a count of what is on the page. There are no scores,
+ratings or confidence gauges, because the agent does not produce them, and a number with
+nothing behind it is the one thing a reader of a research report should not trust.
 
 The app offers all three as downloads under each report.
 
