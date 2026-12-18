@@ -156,13 +156,18 @@ def test_citation_check():
     sources.get_trial("NCT06173531")
     text = "See PMID: 42486751, NCT06173531, doi:10.1016/j.clinthera.2026.06.019. Also PMID: 99999999 and NCT00000001."
     bad = sources.REGISTRY.unverified(text)
-    assert bad == {"PMID": ["99999999"], "NCT": ["NCT00000001"], "DOI": []}
+    # Only the two made-up identifiers are flagged; every other kind comes back empty.
+    assert {k: v for k, v in bad.items() if v} == {"PMID": ["99999999"],
+                                                   "NCT": ["NCT00000001"]}
+    assert set(bad) == {"PMID", "NCT", "DOI", "gene", "disease term", "ChEMBL",
+                        "FDA application"}
 
 
 def test_tool_schemas_and_wrapping():
     built = tools.build_tools(use_web_search=True)
     names = [getattr(t, "name", None) or t["name"] for t in built]
     assert "search_sciencedirect" not in names and "web_search" in names
+    assert "get_disease_targets" not in names  # failure mode doesn't get the targeting tools
     schema = tools.search_clinical_trials.to_dict()
     assert schema["name"] == "search_clinical_trials" and "intervention" in schema["input_schema"]["properties"]
     assert json.loads(tools.get_clinical_trial.call({"nct_id": "NCT06173531"}))["nct_id"] == "NCT06173531"

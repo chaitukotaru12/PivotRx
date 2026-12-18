@@ -1,4 +1,9 @@
-"""The agent loop: Claude + the data-source tools, run with the SDK's tool runner."""
+"""The agent loop: Claude + the data-source tools, run with the SDK's tool runner.
+
+Two modes share this loop, and share one set of cost controls:
+  investigate()       — why a drug failed in clinical trials.
+  target_indication() — where to target in an indication, across four gates.
+"""
 
 from __future__ import annotations
 
@@ -10,7 +15,8 @@ import anthropic
 
 from . import sources, tools
 from .costs import DEFAULT_LEVEL, LEVELS, WRAP_UP_SHARE, Usage, default_cap
-from .prompts import SYSTEM_PROMPT, user_prompt
+from .prompts import (SYSTEM_PROMPT, TARGETING_SYSTEM_PROMPT, targeting_user_prompt,
+                      user_prompt)
 
 DEFAULT_MODEL = LEVELS[DEFAULT_LEVEL]["model"]
 DEFAULT_MAX_STEPS = 25
@@ -33,6 +39,7 @@ class RunResult:
     model: str = DEFAULT_MODEL
     effort: str = "medium"
     level: str | None = None
+    mode: str = "failure"    # "failure" or "targeting"
 
     @property
     def cost(self) -> float:
@@ -68,13 +75,45 @@ def investigate(drug: str, *, context: str = "", level: str | None = None,
                 use_web_search: bool = True, max_iterations: int = DEFAULT_MAX_STEPS,
                 max_cost: float | None = None, quiet: bool = False,
                 on_progress: ProgressCallback | None = None) -> RunResult:
-    """Run the research agent.
+    """Research why a drug failed in clinical trials and what might have worked.
 
     level is "standard" (Sonnet 5.5) or "thorough" (Opus 5.5); model and effort override it.
     max_cost is a spending cap in US dollars at list prices: None uses the level's default,
     0 means no cap. Near the cap the agent is told to write its report; at the cap the run
     stops and returns a partial report. Progress goes to stderr unless quiet, and to on_progress if given.
     """
+    return _run(subject=drug, mode="failure", system=SYSTEM_PROMPT,
+                first_message=user_prompt(drug, context), level=level, model=model,
+                effort=effort, use_web_search=use_web_search, max_iterations=max_iterations,
+                max_cost=max_cost, quiet=quiet, on_progress=on_progress)
+
+
+def target_indication(indication: str, *, target: str = "", context: str = "",
+                      level: str | None = None, model: str | None = None,
+                      effort: str | None = None, use_web_search: bool = True,
+                      max_iterations: int = DEFAULT_MAX_STEPS,
+                      max_cost: float | None = None, quiet: bool = False,
+                      on_progress: ProgressCallback | None = None) -> RunResult:
+    """Assess where to target in an indication, across four gates: unmet need,
+    tractability, competition and probability of success.
+
+    target is an optional target or mechanism the user already has in mind. The settings
+    and the spending cap work exactly as they do for investigate().
+    """
+    subject = f"{indication} ({target})" if target else indication
+    return _run(subject=subject, mode="targeting", system=TARGETING_SYSTEM_PROMPT,
+                first_message=targeting_user_prompt(indication, target, context),
+                level=level, model=model, effort=effort, use_web_search=use_web_search,
+                max_iterations=max_iterations, max_cost=max_cost, quiet=quiet,
+                on_progress=on_progress)
+
+
+def _run(*, subject: str, mode: str, system: str, first_message: str,
+         level: str | None, model: str | None, effort: str | None,
+         use_web_search: bool, max_iterations: int, max_cost: float | None,
+         quiet: bool, on_progress: ProgressCallback | None) -> RunResult:
+    """The agent loop both modes run on, including the spending cap and the citation check."""
+    drug = subject
     if max_cost is None:
         max_cost = default_cap(level, model)
     model, effort = resolve_level(level, model, effort)
@@ -88,17 +127,18 @@ def investigate(drug: str, *, context: str = "", level: str | None = None,
     sources.REGISTRY.clear()  # each run checks citations against its own searches only
     tools.set_wrap_up(None)
     client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY or an `ant auth login` profile
-    tool_defs = tools.build_tools(use_web_search=use_web_search)
+    tool_defs = tools.build_tools(use_web_search=use_web_search, mode=mode)
 
     if not sources.sciencedirect_available():
         log(Progress("info", "ScienceDirect: off (set ELSEVIER_API_KEY to turn it on)"))
     cap_text = f", spending cap ${max_cost:.2f}" if max_cost else ""
-    log(Progress("info", f"Investigating {drug!r} with {model} (effort {effort}{cap_text}) ..."))
+    verb = "Assessing" if mode == "targeting" else "Investigating"
+    log(Progress("info", f"{verb} {drug!r} with {model} (effort {effort}{cap_text}) ..."))
 
     runner = client.beta.messages.tool_runner(
         model=model,
         max_tokens=20000,
-        system=SYSTEM_PROMPT,
+        system=system,
         thinking={"type": "adaptive"},
         output_config={"effort": effort},
         # Prompt caching: each request re-sends the whole conversation so far. This marks
@@ -111,7 +151,7 @@ def investigate(drug: str, *, context: str = "", level: str | None = None,
         fallbacks="default",
         tools=tool_defs,
         max_iterations=max_iterations,
-        messages=[{"role": "user", "content": user_prompt(drug, context)}],
+        messages=[{"role": "user", "content": first_message}],
     )
 
     usage = Usage()
@@ -183,7 +223,7 @@ def investigate(drug: str, *, context: str = "", level: str | None = None,
     return RunResult(report=report, tool_calls=tool_calls, unverified=unverified,
                      stop_reason=final.stop_reason, trials=len(sources.REGISTRY.ncts),
                      papers=len(sources.REGISTRY.pmids), usage=usage, partial=partial,
-                     model=model, effort=effort, level=level)
+                     model=model, effort=effort, level=level, mode=mode)
 
 
 def _partial_report(drug: str, notes: list[str], cap: float | None) -> str:
@@ -198,8 +238,17 @@ def _partial_report(drug: str, notes: list[str], cap: float | None) -> str:
         parts += ["## Notes from the analysis", "", *notes, ""]
     ncts = sorted(sources.REGISTRY.ncts)
     pmids = sorted(sources.REGISTRY.pmids)
+    genes = sorted(sources.REGISTRY.genes)
+    terms = sorted(sources.REGISTRY.terms)
     if ncts:
         parts += ["## Trial records retrieved", "", ", ".join(ncts), ""]
     if pmids:
         parts += ["## PubMed records retrieved", "", ", ".join(f"PMID {p}" for p in pmids), ""]
+    if terms:
+        parts += ["## Disease terms retrieved", "", ", ".join(terms), ""]
+    if genes:
+        parts += ["## Targets retrieved", "", ", ".join(genes), ""]
+    apps = sorted(sources.REGISTRY.apps)
+    if apps:
+        parts += ["## FDA applications retrieved", "", ", ".join(apps), ""]
     return "\n".join(parts).rstrip()

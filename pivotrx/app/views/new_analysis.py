@@ -12,9 +12,10 @@ from pivotrx.costs import DEFAULT_LEVEL, LEVELS
 from pivotrx.reports import save_report
 
 state = st.session_state
-running = state.running is not None
+run = state.running
+running = run is not None and run.get("mode", "failure") == "failure"
 
-ui.page_title("Research", "New analysis", branding.DESCRIPTION)
+ui.page_title("Research", "Failure analysis", branding.DESCRIPTION)
 if not os.getenv("ANTHROPIC_API_KEY"):
     st.warning("No ANTHROPIC_API_KEY found. Add it to the .env file in the PivotRx folder and "
                "restart the app. If you signed in with `ant auth login`, ignore this.")
@@ -46,8 +47,8 @@ with form_col:
             model = st.text_input("Claude model", value=os.getenv("CLAUDE_MODEL") or "",
                                   placeholder="Level default",
                                   help="Leave empty to use the level's model.")
-        submitted = st.form_submit_button("Run analysis", type="primary", disabled=running,
-                                          width="stretch")
+        submitted = st.form_submit_button("Run analysis", type="primary",
+                                          disabled=run is not None, width="stretch")
 
 with info_col:
     with st.container(border=True):
@@ -70,14 +71,14 @@ if submitted:
         st.error("Enter a drug name or code first.")
     else:
         # Start on a fresh pass so the page menu is hidden while the analysis runs.
-        state.running = dict(drug=drug.strip(), context=context.strip(), level=level,
+        state.running = dict(mode="failure", drug=drug.strip(),
+                             context=context.strip(), level=level,
                              effort=effort or None, web=web, max_steps=int(max_steps),
                              max_cost=cap, model=model.strip() or None)
         state.last_error = None
         st.rerun()
 
 if running:
-    run = state.running
     st.info("Analysis in progress. Keep this tab open until the report appears.")
     status = st.status(f"Analysing {run['drug']} ...", expanded=True)
 

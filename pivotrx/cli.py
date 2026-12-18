@@ -1,4 +1,8 @@
-"""Command line: pivotrx "carbetocin ACP-101" """
+"""Command line.
+
+Why a drug failed:   pivotrx "carbetocin ACP-101"
+Where to target:     pivotrx --indication "ulcerative colitis" --target TYK2
+"""
 
 from __future__ import annotations
 
@@ -22,10 +26,20 @@ def _load_env() -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="pivotrx",
-        description="Research why a drug failed in clinical trials and what might have "
-                    "made it succeed, using ClinicalTrials.gov, PubMed, Europe PMC "
-                    "and (optionally) ScienceDirect.")
-    parser.add_argument("drug", help='Drug name and/or code, e.g. "carbetocin ACP-101"')
+        description="Two analyses, from ClinicalTrials.gov, PubMed, Europe PMC, Open "
+                    "Targets and (optionally) ScienceDirect. Give a drug to research why "
+                    "it failed and what might have made it succeed. Give --indication to "
+                    "assess where to target: unmet need, tractability, competition and "
+                    "probability of success.")
+    parser.add_argument("drug", nargs="?", default=None,
+                        help='Drug name and/or code, e.g. "carbetocin ACP-101"')
+    parser.add_argument("--indication", default=None,
+                        help='Run the targeting analysis on this indication instead, '
+                             'e.g. "ulcerative colitis"')
+    parser.add_argument("--target", default="",
+                        help="With --indication: a target or mechanism you already have in "
+                             'mind, e.g. "TYK2". Assessed directly, then ranked against '
+                             "the alternatives.")
     parser.add_argument("--context", default="",
                         help='Extra hints, e.g. "Phase 3 COMPASS PWS, Sept 2025"')
     parser.add_argument("--out", default="reports", help="Folder for the report (default: reports)")
@@ -48,15 +62,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
 
+    if args.drug and args.indication:
+        parser.error("Give a drug or --indication, not both: they are different analyses.")
+    if not args.drug and not args.indication:
+        parser.error('Give a drug to research why it failed, e.g. pivotrx "carbetocin", '
+                     'or --indication to assess where to target.')
+    if args.target and not args.indication:
+        parser.error("--target goes with --indication.")
+
     _load_env()
-    from .agent import investigate  # import after .env is loaded
+    from .agent import investigate, target_indication  # import after .env is loaded
 
     model = args.model or (None if args.level else os.getenv("CLAUDE_MODEL")) or None
+    subject = args.indication or args.drug
     try:
-        result = investigate(args.drug, context=args.context, level=args.level, model=model,
-                             effort=args.effort, use_web_search=not args.no_web,
-                             max_iterations=args.max_steps, max_cost=args.max_cost,
-                             quiet=args.quiet)
+        if args.indication:
+            result = target_indication(args.indication, target=args.target,
+                                       context=args.context, level=args.level, model=model,
+                                       effort=args.effort, use_web_search=not args.no_web,
+                                       max_iterations=args.max_steps, max_cost=args.max_cost,
+                                       quiet=args.quiet)
+        else:
+            result = investigate(args.drug, context=args.context, level=args.level,
+                                 model=model, effort=args.effort,
+                                 use_web_search=not args.no_web,
+                                 max_iterations=args.max_steps, max_cost=args.max_cost,
+                                 quiet=args.quiet)
     except Exception as exc:  # show a readable message, not a traceback
         name = type(exc).__name__
         if "Authentication" in name or "api_key" in str(exc).lower():
@@ -66,8 +97,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: {name}: {exc}", file=sys.stderr)
         return 1
 
-    path = save_report(args.drug, result.report, args.out, meta=run_meta(
-        result, context=args.context, web_search=not args.no_web))
+    path = save_report(subject, result.report, args.out, meta=run_meta(
+        result, context=args.context, web_search=not args.no_web, target=args.target))
     print(result.report)
     print(f"\nSaved to {path}", file=sys.stderr)
     print(f"Estimated cost: ${result.cost:.2f} at list prices "
@@ -78,14 +109,17 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def run_meta(result, *, context: str, web_search: bool) -> dict:
+def run_meta(result, *, context: str, web_search: bool, target: str = "") -> dict:
     """What is saved beside a report (the app's library reads it)."""
-    return {"context": context, "model": result.model, "effort": result.effort,
-            "level": result.level, "web_search": web_search, "searches": result.tool_calls,
-            "trials": result.trials, "papers": result.papers,
+    meta = {"context": context, "model": result.model, "effort": result.effort,
+            "level": result.level, "mode": result.mode, "web_search": web_search,
+            "searches": result.tool_calls, "trials": result.trials, "papers": result.papers,
             "unverified": sum(len(v) for v in result.unverified.values()),
             "cost": round(result.cost, 4), "cached_share": round(result.usage.cached_share, 3),
             "partial": result.partial}
+    if target:
+        meta["target"] = target
+    return meta
 
 
 if __name__ == "__main__":

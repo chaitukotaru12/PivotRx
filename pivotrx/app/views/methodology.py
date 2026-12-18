@@ -7,12 +7,25 @@ from pivotrx.app import branding, ui
 ui.page_title("About", "Methodology",
               f"How {branding.PRODUCT} builds each analysis and how to read the results.")
 
+st.markdown("### Two modes")
+left, right = st.columns(2, gap="medium")
+with left.container(border=True, height="stretch"):
+    st.markdown("**Failure analysis**")
+    st.markdown("Starts from a drug that failed in the clinic and works out what failed, "
+                "why, and what might have made it succeed.")
+with right.container(border=True, height="stretch"):
+    st.markdown("**Indication targeting**")
+    st.markdown("Starts from an indication and assesses whether it is worth going after, "
+                "on unmet need, tractability, competition and published probability of success.")
+
+st.markdown("### How a failure analysis is built")
 a, b, c = st.columns(3, gap="medium")
 with a.container(border=True, height="stretch"):
     st.markdown("**1. Gather primary evidence**")
     st.markdown("An AI research agent (Anthropic's Claude) searches the trial registry, "
-                "the biomedical literature and, optionally, company and regulatory news. "
-                "It decides what to search next from what it has found.")
+                "the biomedical literature, the FDA's approval record and the "
+                "regulators' announcements. It decides what to search next from what "
+                "it has found.")
 with b.container(border=True, height="stretch"):
     st.markdown("**2. Weigh the explanations**")
     st.markdown("It reconstructs the programme and the trial data, then tests each "
@@ -23,19 +36,58 @@ with c.container(border=True, height="stretch"):
     st.markdown("It sets out prioritised recommendations and open questions. Every "
                 "identifier in the report is checked against what was actually retrieved.")
 
+st.markdown("### The four targeting gates")
+st.dataframe([
+    {"Gate": "1. Unmet need",
+     "What it answers": "What is approved already, and what it leaves untreated",
+     "Evidence": "Trial registry, literature, Open Targets"},
+    {"Gate": "2. Tractability",
+     "What it answers": "Can the biology be drugged, and does human genetics support it",
+     "Evidence": "Open Targets tractability buckets and genetic evidence"},
+    {"Gate": "3. Competition",
+     "What it answers": "Who else is in this indication, at what phase, on what mechanism",
+     "Evidence": "Open Targets clinical candidates, trial registry"},
+    {"Gate": "4. Probability of success",
+     "What it answers": "The published phase-transition rate for this therapeutic area",
+     "Evidence": "Wong, Siah & Lo (2019), Biostatistics 20(2):273-286"},
+], hide_index=True, width="stretch")
+st.markdown(
+    "Gate 4 estimates nothing. It reports rates transcribed from the published paper "
+    "(PMID 29394327) with the corrections from its corrigendum (PMID 30445524). Where the "
+    "paper has no row for a therapeutic area, the report says so instead of interpolating one.")
+
+st.markdown("### What targeting does not cover")
+st.warning(
+    "**No market size, price, patient count or payer view.** Commercial size and the payer "
+    "environment sit in paid databases (Evaluate, Citeline, IQVIA, GlobalData) with no open "
+    "API, so the agent refuses those figures outright rather than estimate them. Every "
+    "targeting report ends with a section saying so. A plausible-looking market number with "
+    "nothing behind it is worse than no number.", icon=":material/info:")
+
 st.markdown("### Evidence standards")
 st.markdown(
-    "- **[Source]** marks what a registry record, paper or announcement says. "
-    "**[Inference]** marks the agent's own reasoning.\n"
-    "- Company statements and news are labelled as such, never presented as peer-reviewed.\n"
-    "- **Citation check:** any PMID, NCT number or DOI in the report that no search in that "
-    "run returned is listed for manual verification.")
+    "- **[Source]** marks what a registry record or paper says. **[Inference]** marks the "
+    "agent's own reasoning. **[Regulator]** marks what an agency stated or decided, with "
+    "its date, and **[Company]** marks what a sponsor announced, with its date.\n"
+    "- Company statements and regulator announcements are never presented as "
+    "peer-reviewed. An announcement reports a result; it does not establish one.\n"
+    "- **Citation check:** any PMID, NCT number, DOI, gene id, disease term, ChEMBL id or "
+    "FDA application number in the report that no search in that run returned is listed "
+    "for manual verification.\n"
+    "- Drugs@FDA holds approvals, not refusals, so finding nothing there is never treated "
+    "as evidence that a drug was rejected, and the regulator feeds say how far back they "
+    "reached so a miss is not read as nothing having happened.\n"
+    "- An association score is a weight of evidence, not causality; a tractability bucket "
+    "says a target can be reached, not that reaching it works.")
 
 st.markdown("### Data sources")
 st.dataframe([
     {"Source": "ClinicalTrials.gov (API v2)", "Covers": "Design, endpoints, status, posted results"},
     {"Source": "PubMed (NCBI E-utilities)", "Covers": "Peer-reviewed papers, abstracts, retractions"},
     {"Source": "Europe PMC", "Covers": "Open-access full text (discussion, limitations)"},
+    {"Source": "Open Targets Platform", "Covers": "Associations, genetics, tractability, drugs in the indication"},
+    {"Source": "openFDA (Drugs@FDA, labels)", "Covers": "US approval record and the approved label; approvals, not refusals"},
+    {"Source": "FDA and EMA news feeds", "Covers": "Regulator announcements, EU opinions, withdrawn applications (recent items)"},
     {"Source": "ScienceDirect (optional)", "Covers": "Elsevier journal metadata, with an API key"},
     {"Source": "Web search (optional)", "Covers": "Press releases and regulatory news"},
 ], hide_index=True, width="stretch")
@@ -56,4 +108,6 @@ st.markdown(
     "- Very recent failures may have no publication yet; the analysis then relies on "
     "company statements.\n"
     "- Paywalled papers are read at abstract level.\n"
-    "- Recommendations are reasoned hypotheses for expert review, not conclusions.")
+    "- Recommendations are reasoned hypotheses for expert review, not conclusions.\n"
+    "- Published phase-transition rates are historical averages over a therapeutic area: a "
+    "reference point for one programme, not a prediction about it.")

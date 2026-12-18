@@ -20,8 +20,10 @@ from pivotrx.app import branding, ui  # noqa: E402  (imported after .env is load
 
 VIEWS = Path(__file__).with_name("views")
 PAGES = [
-    st.Page(VIEWS / "new_analysis.py", title="New analysis", icon=":material/science:",
+    st.Page(VIEWS / "new_analysis.py", title="Failure analysis", icon=":material/science:",
             default=True),
+    st.Page(VIEWS / "targeting.py", title="Indication targeting",
+            icon=":material/my_location:"),
     st.Page(VIEWS / "library.py", title="Report library", icon=":material/folder_open:"),
     st.Page(VIEWS / "methodology.py", title="Methodology", icon=":material/fact_check:"),
 ]

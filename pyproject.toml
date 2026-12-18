@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pivotrx"
 version = "0.1.0"
-description = "PivotRx: AI agent that researches why a drug failed in clinical trials and what might have made it succeed"
+description = "PivotRx: AI research agent for clinical development: why a drug failed, and where to target next"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"

@@ -45,6 +45,8 @@ def money(value) -> str:
     return "-" if value is None else f"${value:.2f}"
 
 
+MODE_LABELS = {"failure": "Failure analysis", "targeting": "Indication targeting"}
+
 TOOL_LABELS = {
     "search_clinical_trials": "ClinicalTrials.gov search",
     "get_clinical_trial": "Trial record review",
@@ -54,8 +56,18 @@ TOOL_LABELS = {
     "get_full_text_sections": "Full-text review",
     "search_sciencedirect": "ScienceDirect search",
     "web_search": "News and press search",
+    "search_opentargets": "Open Targets lookup",
+    "get_disease_profile": "Disease profile",
+    "get_disease_targets": "Target association review",
+    "get_target_profile": "Tractability review",
+    "get_disease_drugs": "Competitor review",
+    "get_phase_success_rates": "Success-rate benchmark",
+    "search_fda_approvals": "FDA approval record",
+    "get_fda_label": "Approved label review",
+    "search_regulatory_news": "Regulator news search",
 }
-ARG_KEYS = ["query", "nct_id", "pmids", "pmcid", "intervention", "condition", "sponsor"]
+ARG_KEYS = ["query", "nct_id", "pmids", "pmcid", "intervention", "condition", "sponsor",
+            "efo_id", "ensembl_id", "therapeutic_group", "name"]
 
 
 def _logo_tag(size: int) -> str:
@@ -158,6 +170,8 @@ def render_report(path: Path) -> None:
             st.markdown('<p class="prx-eyebrow">Analysis report</p>', unsafe_allow_html=True)
             st.subheader(report_title(path, meta))
             details = [report_date(path, meta)]
+            if meta.get("mode") in MODE_LABELS:
+                details.append(MODE_LABELS[meta["mode"]])
             if meta.get("level"):
                 details.append(f"{level_label(meta)} level")
             if "web_search" in meta:
@@ -165,6 +179,8 @@ def render_report(path: Path) -> None:
             if meta.get("model"):
                 details.append(f"{meta['model']}, effort {meta.get('effort', '-')}")
             st.caption(" · ".join(details))
+            if meta.get("target"):
+                st.caption(f"Target or mechanism: {meta['target']}")
             if meta.get("context"):
                 st.caption(f"Context: {meta['context']}")
         right.download_button("Download report", data=text, file_name=path.name,
